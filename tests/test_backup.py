@@ -19,7 +19,7 @@ def _usuarios(caminho):
 
 
 def test_salvar_copia_o_banco_e_nunca_repete_nome(tmp_path):
-    banco = tmp_path / "netconfig.db"
+    banco = tmp_path / "configrack.db"
     _banco(banco, [("admin", 3)])
     a, b = backup.salvar(banco), backup.salvar(banco)
     assert a != b and a.name.startswith("backup-")
@@ -27,7 +27,7 @@ def test_salvar_copia_o_banco_e_nunca_repete_nome(tmp_path):
 
 
 def test_restaurar_troca_guarda_o_anterior_audita_e_derruba_sessoes(tmp_path):
-    banco, origem = tmp_path / "netconfig.db", tmp_path / "restore%20um.db"  # nome com % (URI codificada)
+    banco, origem = tmp_path / "configrack.db", tmp_path / "restore%20um.db"  # nome com % (URI codificada)
     _banco(banco, [("admin", 9), ("novo", 0)])
     _banco(origem, [("admin", 2)])
     seguro = backup.restaurar(banco, origem)
@@ -39,7 +39,7 @@ def test_restaurar_troca_guarda_o_anterior_audita_e_derruba_sessoes(tmp_path):
 
 
 def test_restaurar_a_mesma_copia_duas_vezes_nao_reativa_sessao(tmp_path):
-    banco, origem = tmp_path / "netconfig.db", tmp_path / "copia.db"
+    banco, origem = tmp_path / "configrack.db", tmp_path / "copia.db"
     _banco(banco, [("admin", 5)])
     _banco(origem, [("admin", 2)])
     backup.restaurar(banco, origem)
@@ -52,7 +52,7 @@ def test_restaurar_a_mesma_copia_duas_vezes_nao_reativa_sessao(tmp_path):
 
 @pytest.mark.parametrize("ddl", ["CREATE TABLE x (y)", "CREATE TABLE users (username TEXT)"])
 def test_restaurar_recusa_esquema_incompleto_sem_mexer_no_ativo(tmp_path, ddl):
-    banco, outro = tmp_path / "netconfig.db", tmp_path / "outro.db"
+    banco, outro = tmp_path / "configrack.db", tmp_path / "outro.db"
     _banco(banco, [("admin", 1)])
     with sqlite3.connect(outro) as c:
         c.execute(ddl)
@@ -62,14 +62,14 @@ def test_restaurar_recusa_esquema_incompleto_sem_mexer_no_ativo(tmp_path, ddl):
 
 
 def test_restaurar_recusa_o_proprio_banco_ativo(tmp_path):
-    banco = tmp_path / "netconfig.db"
+    banco = tmp_path / "configrack.db"
     _banco(banco, [("admin", 1)])
     with pytest.raises(SystemExit):
         backup.restaurar(banco, banco)
 
 
 def test_restaurar_com_banco_atual_danificado_exige_confirmacao_e_guarda_os_bytes(tmp_path):
-    banco, origem = tmp_path / "netconfig.db", tmp_path / "copia.db"
+    banco, origem = tmp_path / "configrack.db", tmp_path / "copia.db"
     banco.write_bytes(b"isto nao e um banco sqlite" * 10)
     _banco(origem, [("admin", 2)])
     with pytest.raises(SystemExit):
@@ -80,7 +80,7 @@ def test_restaurar_com_banco_atual_danificado_exige_confirmacao_e_guarda_os_byte
 
 
 def test_duas_restauracoes_nao_correm_juntas(tmp_path):
-    banco, origem = tmp_path / "netconfig.db", tmp_path / "copia.db"
+    banco, origem = tmp_path / "configrack.db", tmp_path / "copia.db"
     _banco(banco, [("admin", 1)])
     _banco(origem, [("admin", 2)])
     (tmp_path / ".restaurar.lock").touch()  # outra restauração em andamento
@@ -90,7 +90,7 @@ def test_duas_restauracoes_nao_correm_juntas(tmp_path):
 
 
 def test_restauracao_vai_tambem_para_o_log_externo_de_auditoria(tmp_path, monkeypatch):
-    banco, origem = tmp_path / "netconfig.db", tmp_path / "copia.db"
+    banco, origem = tmp_path / "configrack.db", tmp_path / "copia.db"
     _banco(banco, [("admin", 1)])
     _banco(origem, [("admin", 2)])
     enviados = []

@@ -2,7 +2,7 @@
 # Acesso só pela própria máquina: http://127.0.0.1:8000. Para rede, use deploy/nginx.conf com HTTPS.
 services:
   app:
-    image: netconfig-pro:${NCP_VERSAO:-0.1.0}
+    image: configrack:${NCP_VERSAO:-0.1.0}
     restart: unless-stopped
     env_file: .env
     # Só para acesso pela rede via nginx no host (LEIA-ME, "Acesso pela rede"): confia no X-Forwarded-For
@@ -19,10 +19,10 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    networks: [netconfig]
+    networks: [configrack]
 
 networks:
-  netconfig:
+  configrack:
     # Faixa fixa para o gateway ser previsível (172.31.250.1). Se colidir com uma rede da máquina, troque as duas linhas
     # e o FORWARDED_ALLOW_IPS acima.
     ipam:

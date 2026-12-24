@@ -5,7 +5,7 @@ FROM python:3.13-slim
 ARG VERSAO=dev
 LABEL org.opencontainers.image.title="ConfigRack" \
       org.opencontainers.image.version="${VERSAO}" \
-      org.opencontainers.image.source="https://github.com/ArthurCoding/netconfig-pro"
+      org.opencontainers.image.source="https://github.com/ArthurCoding/configrack"
 
 # FORWARDED_ALLOW_IPS: de quem o uvicorn aceita X-Forwarded-For. Padrão: ninguém além do próprio container.
 # Atrás de nginx no host, o compose de entrega troca pelo gateway fixo da rede (ver entrega/LEIA-ME-ENTREGA.md).
@@ -15,12 +15,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt \
- && useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin netconfig \
- && mkdir /dados && chown netconfig /dados
+ && useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin configrack \
+ && mkdir /dados && chown configrack /dados
 
 COPY app ./app
 
-USER netconfig
+USER configrack
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=4)"

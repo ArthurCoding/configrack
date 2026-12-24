@@ -17,8 +17,8 @@ def test_app_role_writes_data_but_cannot_touch_audit_or_schema(secrets):
         c.exec_driver_sql(SQL.read_text(encoding="utf-8"))
         c.exec_driver_sql(SQL.read_text(encoding="utf-8"))  # idempotente
         pw = pysecrets.token_urlsafe(24)
-        c.execute(text(f"ALTER ROLE netconfig_app PASSWORD '{pw}'"))  # valor gerado aqui, sem entrada externa
-    app_engine = create_engine(engine.url.set(username="netconfig_app", password=pw))
+        c.execute(text(f"ALTER ROLE configrack_app PASSWORD '{pw}'"))  # valor gerado aqui, sem entrada externa
+    app_engine = create_engine(engine.url.set(username="configrack_app", password=pw))
     try:
         with app_engine.begin() as c:  # o uso normal funciona
             c.execute(Device.__table__.insert().values(name="X1", vendor="vyos"))
@@ -36,4 +36,4 @@ def test_app_role_writes_data_but_cannot_touch_audit_or_schema(secrets):
     finally:
         app_engine.dispose()
         with engine.begin() as c:
-            c.exec_driver_sql("DROP OWNED BY netconfig_app; DROP ROLE netconfig_app")
+            c.exec_driver_sql("DROP OWNED BY configrack_app; DROP ROLE configrack_app")

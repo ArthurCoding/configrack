@@ -19,7 +19,7 @@ from .db import Device, DeviceEvent, Metric, Session
 from .ratelimit import MONITOR_RUN_PER_MIN, check
 
 router = APIRouter(tags=["monitor"])
-log = logging.getLogger("netconfig.monitor")
+log = logging.getLogger("configrack.monitor")
 _task: asyncio.Task | None = None  # laço automático, criado no lifespan quando MONITOR=on
 
 KINDS = ("roteador", "switch", "firewall", "access-point", "servidor", "outro")

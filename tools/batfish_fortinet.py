@@ -119,7 +119,7 @@ def check(bf: Session, topo: Path) -> list[str]:
 
 def main() -> int:
     bf = Session(host=os.environ.get("BATFISH_HOST", "localhost"))
-    bf.set_network("netconfig-fortinet")
+    bf.set_network("configrack-fortinet")
     report("## Batfish · configuração Fortinet (FortiOS) gerada")
     falhas = [f for topo in TOPOLOGIES for f in check(bf, topo)]
     if falhas:

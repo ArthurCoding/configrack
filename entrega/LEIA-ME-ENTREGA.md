@@ -11,8 +11,8 @@ use o `nginx.conf` deste pacote com HTTPS e troque `COOKIE_SECURE` para `true`.
 Na pasta do pacote:
 
 ```
-sha256sum -c SHA256SUMS.txt          # Windows (PowerShell): Get-FileHash .\netconfig-pro-*-imagem.tar.gz
-docker load -i netconfig-pro-<versão>-imagem.tar.gz
+sha256sum -c SHA256SUMS.txt          # Windows (PowerShell): Get-FileHash .\configrack-*-imagem.tar.gz
+docker load -i configrack-<versão>-imagem.tar.gz
 ```
 
 ## 2. Gerar as chaves desta instalação (uma vez só)
@@ -21,10 +21,10 @@ O `.env` guarda a chave que assina as sessões e a que cifra os autenticadores (
 
 ```
 # Linux e macOS
-(umask 077; docker run --rm netconfig-pro:<versão> python -m app.chaves > .env)
+(umask 077; docker run --rm configrack:<versão> python -m app.chaves > .env)
 
 # Windows (PowerShell)
-docker run --rm netconfig-pro:<versão> python -m app.chaves | Out-File -Encoding ascii .env
+docker run --rm configrack:<versão> python -m app.chaves | Out-File -Encoding ascii .env
 icacls .env /inheritance:r /grant:r "${env:USERNAME}:(R,W)"
 ```
 
@@ -72,7 +72,7 @@ Fazer backup (pode ser com o app rodando: o comando usa a cópia consistente do 
 ```
 mkdir -p backup                                             # Windows: New-Item -ItemType Directory -Force backup
 docker compose exec app python -m app.backup salvar         # mostra o caminho, ex.: /dados/backup-20261211-153000.db
-docker compose cp app:/dados/backup-20261211-153000.db ./backup/netconfig.db
+docker compose cp app:/dados/backup-20261211-153000.db ./backup/configrack.db
 cp .env ./backup/.env                                       # Windows: Copy-Item .env .\backup\.env
 ```
 
@@ -80,12 +80,12 @@ Restaurar (máquina nova, depois de `down -v` ou para voltar a um ponto anterior
 parado**, e o `.env` só é trocado depois que o banco foi aceito, para nunca deixar banco e chaves desencontrados:
 
 1. Instalação nova: `docker compose up -d` (cria o container e o volume). Depois, em qualquer caso: `docker compose stop app`
-2. `docker compose cp ./backup/netconfig.db app:/dados/restaurar.db`
+2. `docker compose cp ./backup/configrack.db app:/dados/restaurar.db`
 3. `docker compose run --rm app python -m app.backup restaurar /dados/restaurar.db`
    (confere o arquivo e o esquema, guarda o banco atual em `/dados/antes-de-restaurar-*.db`, derruba todas as sessões,
    registra a restauração na auditoria e troca os arquivos de uma vez). Se ele recusar, nada mudou: corrija e repita.
 4. Só agora coloque o `.env` do backup na pasta do pacote e troque a linha `JWT_SECRET` por uma nova
-   (`docker run --rm netconfig-pro:<versão> python -m app.chaves` mostra uma; copie apenas essa linha).
+   (`docker run --rm configrack:<versão> python -m app.chaves` mostra uma; copie apenas essa linha).
    O `TOTP_ENC_KEY` precisa ser o do backup; o `JWT_SECRET` novo é uma segunda garantia contra sessões antigas.
 5. `docker compose up -d` e entre com um usuário que já existia, com senha e código do autenticador. O login grava no
    banco, então também confirma que o arquivo restaurado aceita escrita. Se o MFA falhar, o `TOTP_ENC_KEY` não é o do

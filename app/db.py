@@ -33,7 +33,7 @@ def engine_options(url: str, env=os.environ) -> dict:
         return {"pool_pre_ping": True}  # SQLite do iniciar.py e dos testes: arquivo local, sem rede nem limite de conexões
     connect_args = {
         "connect_timeout": _int_env(env, "DB_CONNECT_TIMEOUT", 5, 1),
-        "application_name": "netconfig-pro",  # identifica as conexões do app em pg_stat_activity
+        "application_name": "configrack",  # identifica as conexões do app em pg_stat_activity
     }
     mode = env.get("DB_POOL_MODE", "queue").strip() or "queue"
     if mode == "external":
@@ -195,7 +195,7 @@ _GUARD = {
 
 
 # Colunas acrescentadas depois da primeira versão. create_all não altera tabela existente, então um banco antigo
-# (ex.: netconfig.db criado pelo iniciar.py) recebe só as colunas que faltam. Valores fixos, sem entrada do usuário.
+# (ex.: configrack.db criado pelo iniciar.py) recebe só as colunas que faltam. Valores fixos, sem entrada do usuário.
 _NEW_COLUMNS = {
     "users": {
         "token_version": "INTEGER NOT NULL DEFAULT 0",

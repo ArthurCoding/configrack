@@ -15,7 +15,7 @@ def _env(texto):
 def test_chaves_gera_env_completo_e_diferente_a_cada_vez():
     rodar = lambda: subprocess.run([sys.executable, "-m", "app.chaves"], cwd=RAIZ, capture_output=True, text=True, check=True).stdout
     a, b = _env(rodar()), _env(rodar())
-    assert a["DATABASE_URL"] == "sqlite:////dados/netconfig.db"
+    assert a["DATABASE_URL"] == "sqlite:////dados/configrack.db"
     assert len(a["JWT_SECRET"]) >= 48 and a["JWT_SECRET"] != b["JWT_SECRET"]
     Fernet(a["TOTP_ENC_KEY"].encode())  # chave válida
     assert a["TOTP_ENC_KEY"] != b["TOTP_ENC_KEY"]
@@ -24,7 +24,7 @@ def test_chaves_gera_env_completo_e_diferente_a_cada_vez():
 
 def test_container_sem_root_e_publicado_so_no_localhost():
     dockerfile = (RAIZ / "Dockerfile").read_text(encoding="utf-8")
-    assert "\nUSER netconfig\n" in dockerfile and "HEALTHCHECK" in dockerfile
+    assert "\nUSER configrack\n" in dockerfile and "HEALTHCHECK" in dockerfile
     compose = (RAIZ / "entrega" / "compose.yml").read_text(encoding="utf-8")
     assert '"127.0.0.1:8000:8000"' in compose
     assert "read_only: true" in compose and "cap_drop: [ALL]" in compose and "no-new-privileges:true" in compose

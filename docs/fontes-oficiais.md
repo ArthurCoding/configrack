@@ -1,4 +1,4 @@
-# Fontes oficiais por vendor — NetConfig Pro
+# Fontes oficiais por vendor — ConfigRack
 
 **Consulta em:** 2026-10-17
 **Regra:** um driver só entra no registro com fonte oficial do fabricante e só gera o que foi lido nela.

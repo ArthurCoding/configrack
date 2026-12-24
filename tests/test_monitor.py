@@ -214,7 +214,7 @@ def test_loop_survives_errors_and_stops(monkeypatch, caplog):
                 stop.set()
             return {"checked": 0, "changed": 0}
         await asyncio.wait_for(monitor.loop(stop, round_fn), 5)
-    with caplog.at_level("ERROR", logger="netconfig.monitor"):
+    with caplog.at_level("ERROR", logger="configrack.monitor"):
         asyncio.run(go())
     assert len(calls) == 3 and "banco fora do ar" in caplog.text
 

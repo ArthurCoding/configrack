@@ -15,7 +15,7 @@ from . import auth
 from .db import FirewallEvent, Session
 
 router = APIRouter(tags=["soc"])
-log = logging.getLogger("netconfig.soc")
+log = logging.getLogger("configrack.soc")
 BSD = re.compile(r"^(?:<\d{1,3}>)?[A-Z][a-z]{2}\s+\d{1,2} \d\d:\d\d:\d\d (?:\S+ )?filterlog(?:\[\d+\])?:\s*(.+)$")
 RFC5424 = re.compile(r"^<\d{1,3}>1 \S+ \S+ filterlog \S+ \S+ (?:-|(?:\[(?:\\.|[^\]\\])*\])+) (.+)$")
 

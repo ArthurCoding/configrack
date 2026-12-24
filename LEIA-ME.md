@@ -18,7 +18,7 @@ python scripts/iniciar.py
 
 Na primeira execução o script:
 1. Cria o arquivo `.env` com chaves aleatórias (`JWT_SECRET`, `TOTP_ENC_KEY`)
-2. Cria o banco SQLite (`netconfig.db`)
+2. Cria o banco SQLite (`configrack.db`)
 3. Pede a senha do administrador (usuário `admin`, mínimo 12 caracteres)
 4. **Mostra QR code no terminal** + chave TOTP (base32) para cadastrar no autenticador
    (Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden... → "Inserir chave de configuração")

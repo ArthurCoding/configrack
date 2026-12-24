@@ -9,7 +9,7 @@ from app import auth
 from app.db import engine_options
 from app.main import app
 
-PG = "postgresql+psycopg://netconfig:x@127.0.0.1:5432/netconfig"
+PG = "postgresql+psycopg://configrack:x@127.0.0.1:5432/configrack"
 
 
 def test_sqlite_mantem_padrao():

@@ -9,10 +9,10 @@ from fastapi import Request
 from .db import AuditLog
 
 # Pilar 6: além do banco, cada evento sai como uma linha JSON para arquivo e/ou syslog (cópia fora do banco).
-#   AUDIT_LOG_FILE=/var/log/netconfig/audit.log   (rotaciona: 5 MB x 5 arquivos)
+#   AUDIT_LOG_FILE=/var/log/configrack/audit.log   (rotaciona: 5 MB x 5 arquivos)
 #   AUDIT_SYSLOG=host:514                         (UDP; para TCP/TLS use um agente, ex.: rsyslog, lendo o arquivo)
 # O banco continua sendo a fonte da verdade; falha na exportação não derruba a requisição.
-export = logging.getLogger("netconfig.audit")
+export = logging.getLogger("configrack.audit")
 export.propagate = False
 
 

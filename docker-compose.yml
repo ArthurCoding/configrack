@@ -3,8 +3,8 @@ services:
     image: postgres:16  # versão validada no CI (.github/workflows/testes.yml)
     restart: unless-stopped
     environment:
-      POSTGRES_USER: netconfig
-      POSTGRES_DB: netconfig
+      POSTGRES_USER: configrack
+      POSTGRES_DB: configrack
       # Pilar 1: a senha vem do .env (fora do git); sem ela o compose nem sobe
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
     ports:
@@ -14,7 +14,7 @@ services:
 
   # Opcional: pooler para muitas instâncias ou execução serverless. Sobe só com:
   #   docker compose --profile pooler up -d
-  # e no .env: DATABASE_URL=postgresql+psycopg://netconfig:SENHA@127.0.0.1:6432/netconfig e DB_POOL_MODE=external
+  # e no .env: DATABASE_URL=postgresql+psycopg://configrack:SENHA@127.0.0.1:6432/configrack e DB_POOL_MODE=external
   pgbouncer:
     image: edoburu/pgbouncer:v1.24.1-p1
     profiles: ["pooler"]
@@ -22,8 +22,8 @@ services:
     depends_on: [db]
     environment:
       DB_HOST: db
-      DB_USER: netconfig
-      DB_NAME: netconfig
+      DB_USER: configrack
+      DB_NAME: configrack
       DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction        # a conexão real volta ao pool ao fim de cada transação

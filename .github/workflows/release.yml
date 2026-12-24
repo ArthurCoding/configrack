@@ -40,13 +40,13 @@ jobs:
         run: echo "VERSAO=${VERSAO#v}" >> "$GITHUB_ENV"
 
       - name: Constrói a imagem
-        run: docker build --build-arg VERSAO="$VERSAO" -t "netconfig-pro:$VERSAO" .
+        run: docker build --build-arg VERSAO="$VERSAO" -t "configrack:$VERSAO" .
 
       - name: Teste de fumaça do container (como o cliente vai rodar)
         working-directory: entrega
         run: |
           set -euo pipefail
-          (umask 077; docker run --rm "netconfig-pro:$VERSAO" python -m app.chaves > .env)
+          (umask 077; docker run --rm "configrack:$VERSAO" python -m app.chaves > .env)
           grep -q '^JWT_SECRET=' .env && grep -q '^TOTP_ENC_KEY=' .env
           espera() {
             for i in $(seq 1 40); do
@@ -93,9 +93,9 @@ jobs:
       - name: Monta o pacote de entrega
         run: |
           set -euo pipefail
-          P="netconfig-pro-$VERSAO"
+          P="configrack-$VERSAO"
           mkdir -p "dist/$P"
-          docker save "netconfig-pro:$VERSAO" | gzip -9 > "dist/$P/netconfig-pro-$VERSAO-imagem.tar.gz"
+          docker save "configrack:$VERSAO" | gzip -9 > "dist/$P/configrack-$VERSAO-imagem.tar.gz"
           cp entrega/compose.yml entrega/LEIA-ME-ENTREGA.md deploy/nginx.conf "dist/$P/"
           sed -i "s/NCP_VERSAO:-0.1.0/NCP_VERSAO:-$VERSAO/" "dist/$P/compose.yml"
           (cd "dist/$P" && sha256sum * > SHA256SUMS.txt)
@@ -105,7 +105,7 @@ jobs:
       - name: Guarda o pacote no run (download pela aba Actions)
         uses: actions/upload-artifact@v4
         with:
-          name: netconfig-pro-${{ env.VERSAO }}
+          name: configrack-${{ env.VERSAO }}
           path: dist/*.zip
           retention-days: 30
 
@@ -127,7 +127,7 @@ jobs:
           echo "IMG=ghcr.io/${GITHUB_REPOSITORY,,}:$V" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
-          name: netconfig-pro-${{ env.VERSAO }}
+          name: configrack-${{ env.VERSAO }}
           path: dist
       - name: Estado da release (uma versão publicada nunca muda)
         env:
@@ -149,18 +149,18 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$ESTADO" = rascunho ]; then
-            gh release upload "$GITHUB_REF_NAME" "dist/netconfig-pro-$VERSAO.zip" --clobber
+            gh release upload "$GITHUB_REF_NAME" "dist/configrack-$VERSAO.zip" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "dist/netconfig-pro-$VERSAO.zip" --draft \
+            gh release create "$GITHUB_REF_NAME" "dist/configrack-$VERSAO.zip" --draft \
               --title "ConfigRack $VERSAO" --notes-file entrega/NOTAS-DA-VERSAO.md --verify-tag
           fi
       - name: Envia ao GHCR a mesma imagem que está no zip
         run: |
           set -euo pipefail
-          unzip -q "dist/netconfig-pro-$VERSAO.zip" -d dist
-          docker load -i "dist/netconfig-pro-$VERSAO/netconfig-pro-$VERSAO-imagem.tar.gz"
+          unzip -q "dist/configrack-$VERSAO.zip" -d dist
+          docker load -i "dist/configrack-$VERSAO/configrack-$VERSAO-imagem.tar.gz"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker tag "netconfig-pro:$VERSAO" "$IMG"
+          docker tag "configrack:$VERSAO" "$IMG"
           docker push "$IMG" | tee push.log
           echo "DIGEST=$(grep -o 'sha256:[0-9a-f]\{64\}' push.log | tail -1)" >> "$GITHUB_ENV"
       - name: Publica (sai do rascunho) com o digest da imagem nas notas

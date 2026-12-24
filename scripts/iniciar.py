@@ -6,7 +6,7 @@ Uso:
 
 Na primeira execução:
   1. Gera .env com chaves aleatórias (JWT_SECRET, TOTP_ENC_KEY)
-  2. Cria banco SQLite (netconfig.db)
+  2. Cria banco SQLite (configrack.db)
   3. Pede senha do admin (mín. 12 chars)
   4. Mostra QR code + chave TOTP para cadastrar no autenticador
   5. Sobe o servidor em http://127.0.0.1:8000/
@@ -23,7 +23,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).parent.parent
 ENV = AQUI / ".env"
-DB_FILE = AQUI / "netconfig.db"
+DB_FILE = AQUI / "configrack.db"
 
 
 def preparar_env():

@@ -122,7 +122,7 @@ def check(bf: Session, topo: Path, isolate: bool) -> list[str]:
 
 def main() -> int:
     bf = Session(host=os.environ.get("BATFISH_HOST", "localhost"))
-    bf.set_network("netconfig-pro")
+    bf.set_network("configrack")
     report("## Batfish: configuração Cisco IOS XE gerada")
     failures = [f for topo in TOPOLOGIES for isolate in (False, True) for f in check(bf, topo, isolate)]
     if failures:

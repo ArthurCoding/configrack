@@ -9,7 +9,7 @@ import {
 	Plane,
 	Ray,
 	MathUtils
-} from '../../three.module.min.js'; // NetConfig: caminho local (CSP script-src 'self', sem importmap)
+} from '../../three.module.min.js'; // ConfigRack: caminho local (CSP script-src 'self', sem importmap)
 
 /**
  * Fires when the camera has been transformed by the controls.

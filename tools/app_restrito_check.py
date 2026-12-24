@@ -1,15 +1,15 @@
-"""Produção com banco endurecido: o app inteiro roda como netconfig_app (deploy/db-hardening.sql) e DB_INIT=off.
+"""Produção com banco endurecido: o app inteiro roda como configrack_app (deploy/db-hardening.sql) e DB_INIT=off.
 
 O teste do SQL (tests/test_db_hardening.py) prova as permissões tabela por tabela. Este script prova o caminho de produção
 do LEIA-ME de deploy, de ponta a ponta pelo HTTP:
   1. o dono cria o esquema (init_db, como na primeira subida);
-  2. aplica deploy/db-hardening.sql e define a senha do netconfig_app (gerada aqui, descartável);
-  3. sobe o uvicorn com DATABASE_URL=netconfig_app e DB_INIT=off;
+  2. aplica deploy/db-hardening.sql e define a senha do configrack_app (gerada aqui, descartável);
+  3. sobe o uvicorn com DATABASE_URL=configrack_app e DB_INIT=off;
   4. cria um admin com MFA, entra com TOTP e usa as rotas que gravam: equipamento, topologia, versão, rodada do
      monitor, auditoria e logout;
-  5. confere que o servidor não registrou nenhum "permission denied" e que o netconfig_app continua sem apagar a trilha.
+  5. confere que o servidor não registrou nenhum "permission denied" e que o configrack_app continua sem apagar a trilha.
 
-Uso:  OWNER_DATABASE_URL=postgresql+psycopg://netconfig:SENHA@127.0.0.1:5432/netconfig python tools/app_restrito_check.py
+Uso:  OWNER_DATABASE_URL=postgresql+psycopg://configrack:SENHA@127.0.0.1:5432/configrack python tools/app_restrito_check.py
 Sai com código 1 na primeira verificação que falhar. O log do servidor fica em $RUNNER_TEMP/app-restrito.log.
 """
 import http.cookiejar
@@ -57,14 +57,14 @@ def main() -> int:
                    env=dict(base_env, DATABASE_URL=dono), check=True)
     print("ok  o dono criou o esquema (init_db)")
 
-    # 2. endurecimento + senha descartável do netconfig_app
+    # 2. endurecimento + senha descartável do configrack_app
     senha_app = secrets.token_urlsafe(24)
     eng_dono = create_engine(dono)
     with eng_dono.begin() as c:
         c.exec_driver_sql(SQL.read_text(encoding="utf-8"))
-        c.execute(text(f"ALTER ROLE netconfig_app PASSWORD '{senha_app}'"))  # valor gerado aqui, sem entrada externa
+        c.execute(text(f"ALTER ROLE configrack_app PASSWORD '{senha_app}'"))  # valor gerado aqui, sem entrada externa
     print("ok  deploy/db-hardening.sql aplicado")
-    url_app = make_url(dono).set(username="netconfig_app", password=senha_app).render_as_string(hide_password=False)
+    url_app = make_url(dono).set(username="configrack_app", password=senha_app).render_as_string(hide_password=False)
     env = dict(base_env, DATABASE_URL=url_app, DB_INIT="off")
 
     # 3. o app sobe só com o usuário restrito
@@ -81,8 +81,8 @@ def main() -> int:
             except OSError:
                 time.sleep(0.5)
         else:
-            raise AssertionError(f"o app não subiu com netconfig_app e DB_INIT=off (veja {LOG})")
-        print("ok  o app subiu com DATABASE_URL=netconfig_app e DB_INIT=off")
+            raise AssertionError(f"o app não subiu com configrack_app e DB_INIT=off (veja {LOG})")
+        print("ok  o app subiu com DATABASE_URL=configrack_app e DB_INIT=off")
 
         # 4. admin criado pelo mesmo caminho do CLI, já com o usuário restrito
         usuario, senha = "admin-restrito", "Senha-" + secrets.token_urlsafe(12)
@@ -143,9 +143,9 @@ def main() -> int:
             with eng_app.begin() as c:
                 c.execute(text(stmt))
         except Exception as e:  # noqa: BLE001 - qualquer recusa serve; aceitar seria a falha
-            checar("permission denied" in str(e) or "must be owner" in str(e), f"netconfig_app recusado: {stmt}")
+            checar("permission denied" in str(e) or "must be owner" in str(e), f"configrack_app recusado: {stmt}")
         else:
-            raise AssertionError(f"netconfig_app conseguiu executar: {stmt}")
+            raise AssertionError(f"configrack_app conseguiu executar: {stmt}")
     eng_app.dispose()
     print("Produção com banco endurecido aprovada.")
     return 0
