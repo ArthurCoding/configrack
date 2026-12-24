@@ -1,0 +1,19 @@
+# Só app/ e requirements.txt entram na imagem (ver Dockerfile). O resto fica fora por garantia.
+.git
+.github
+.env
+.env.*
+*.db
+*.log
+**/__pycache__
+.pytest_cache
+.coverage
+.demo
+.claude
+tests
+tools
+lab
+docs
+deploy
+entrega
+e2e-artefatos

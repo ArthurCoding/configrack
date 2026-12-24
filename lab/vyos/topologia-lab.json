@@ -1,0 +1,46 @@
+{
+  "hostname": "VYOS-LAB",
+  "timezone": "America/Fortaleza",
+  "admin_user": "netadmin",
+  "vlans": [
+    {
+      "id": 10,
+      "name": "GERENCIA",
+      "subnet": "192.168.10.0/24",
+      "gateway": "192.168.10.1",
+      "dhcp": true,
+      "is_mgmt": true
+    },
+    {
+      "id": 20,
+      "name": "SERVIDORES",
+      "subnet": "192.168.20.0/24",
+      "gateway": "192.168.20.1",
+      "dhcp": true
+    }
+  ],
+  "ports": [
+    {
+      "number": 1,
+      "role": "wan"
+    },
+    {
+      "number": 2,
+      "role": "access",
+      "access_vlan": 10
+    },
+    {
+      "number": 3,
+      "role": "access",
+      "access_vlan": 20
+    },
+    {
+      "number": 4,
+      "role": "trunk",
+      "trunk_vlans": [
+        10,
+        20
+      ]
+    }
+  ]
+}

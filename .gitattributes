@@ -1,0 +1,15 @@
+# Quebras de linha: o repositório guarda tudo em LF; a cópia de trabalho também fica em LF,
+# em Windows e Linux, para os diffs não mostrarem o arquivo inteiro como alterado.
+* text=auto eol=lf
+
+# Scripts do Windows precisam de CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binários
+*.pdf binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.db binary

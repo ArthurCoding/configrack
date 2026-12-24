@@ -1,0 +1,172 @@
+name: release
+
+# Gera a build entregável. Dispara ao enviar uma tag vX.Y.Z (git tag v0.1.0 && git push origin v0.1.0)
+# ou pelo botão "Run workflow" na aba Actions, informando a versão.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão sem o v (ex.: 0.1.0). Pelo botão gera só os artefatos do run, sem release publicada."
+        required: true
+        default: "0.1.0-rc"
+
+permissions:
+  contents: read
+
+# Uma publicação por tag de cada vez: a segunda espera (não cancela) e, ao rodar, encontra a release já publicada e para.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testes:
+    # Mesma bateria do CI (pytest SQLite e PostgreSQL, E2E no navegador, Batfish). Falhou: não empacota.
+    uses: ./.github/workflows/testes.yml
+
+  pacote:
+    name: Imagem Docker + pacote de entrega
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read    # este job só constrói e testa; quem publica é o job "publicar", e só em tag
+    env:
+      VERSAO: ${{ github.event_name == 'push' && github.ref_name || inputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versão sem o "v"
+        run: echo "VERSAO=${VERSAO#v}" >> "$GITHUB_ENV"
+
+      - name: Constrói a imagem
+        run: docker build --build-arg VERSAO="$VERSAO" -t "netconfig-pro:$VERSAO" .
+
+      - name: Teste de fumaça do container (como o cliente vai rodar)
+        working-directory: entrega
+        run: |
+          set -euo pipefail
+          (umask 077; docker run --rm "netconfig-pro:$VERSAO" python -m app.chaves > .env)
+          grep -q '^JWT_SECRET=' .env && grep -q '^TOTP_ENC_KEY=' .env
+          espera() {
+            for i in $(seq 1 40); do
+              [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q app)")" = healthy ] && return 0
+              sleep 3
+            done
+            docker compose logs app; return 1
+          }
+          export NCP_VERSAO="$VERSAO"
+          docker compose up -d && espera
+          curl -fsS http://127.0.0.1:8000/ | grep -q "ConfigRack"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/auth/me)" = 401
+          # usuário descartável criado dentro do container: prova que o banco no volume /dados grava e lê
+          docker compose exec -T app python -c "from app.db import Session; from app.auth import create_user; create_user(Session(), 'fumaca', 'Fumaca-' + __import__('secrets').token_urlsafe(12), 'viewer', mfa=False)"
+          docker compose restart app && espera
+          docker compose exec -T app python -c "from app.db import Session, User; from sqlalchemy import select; assert Session().scalar(select(User).where(User.username=='fumaca')), 'dados sumiram no restart'"
+
+          # Backup e restauração pelo próprio app (API de backup do SQLite): o arquivo restaurado continua do usuário do
+          # app e as sessões anteriores caem. Depois do restart o usuário "fumaca" continua lá.
+          B=$(docker compose exec -T app python -m app.backup salvar | tr -d '\r')
+          docker compose stop app                                   # restauração só com o app parado
+          docker compose run --rm -T app python -m app.backup restaurar "$B"
+          docker compose start app && espera
+          docker compose exec -T app python -c "from app.db import Session, User, AuditLog; from sqlalchemy import select; s = Session(); u = s.scalar(select(User).where(User.username=='fumaca')); assert u and u.token_version >= 1; assert s.scalar(select(AuditLog).where(AuditLog.event=='backup_restaurado'))"
+
+          # Endereço do cliente: pela porta publicada o app vê o gateway da rede (172.31.250.1) e, no padrão,
+          # ignora X-Forwarded-For forjado. Com FORWARDED_ALLOW_IPS=gateway (modo nginx no host), passa a usar o cabeçalho.
+          # Cada requisição leva uma marca própria: o healthcheck (GET / de dentro do container) não se confunde com ela.
+          linha() { grep "GET /?fumaca=$2 HTTP" "$1" | tail -1; }
+          curl -fsS -H "X-Forwarded-For: 203.0.113.9" -o /dev/null "http://127.0.0.1:8000/?fumaca=padrao"
+          sleep 1; docker compose logs app > app.log; linha app.log padrao
+          linha app.log padrao | grep -q '172.31.250.1:' || { echo "peer não é o gateway 172.31.250.1"; exit 1; }
+          ! linha app.log padrao | grep -q '203.0.113.9' || { echo "X-Forwarded-For aceito sem proxy confiável"; exit 1; }
+          docker compose down
+          FORWARDED_ALLOW_IPS=172.31.250.1 docker compose run -d --name fwd -p 127.0.0.1:8000:8000 -e FORWARDED_ALLOW_IPS app >/dev/null
+          for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8000/ 2>/dev/null && break; sleep 2; done
+          curl -fsS -H "X-Forwarded-For: 203.0.113.9" -o /dev/null "http://127.0.0.1:8000/?fumaca=proxy"
+          sleep 1; docker logs fwd > fwd.log 2>&1; linha fwd.log proxy
+          linha fwd.log proxy | grep -q '203.0.113.9' || { cat fwd.log; echo "FORWARDED_ALLOW_IPS não aplicado"; exit 1; }
+          docker rm -f fwd >/dev/null
+          docker compose down -v
+          rm -f .env app.log fwd.log
+
+      - name: Monta o pacote de entrega
+        run: |
+          set -euo pipefail
+          P="netconfig-pro-$VERSAO"
+          mkdir -p "dist/$P"
+          docker save "netconfig-pro:$VERSAO" | gzip -9 > "dist/$P/netconfig-pro-$VERSAO-imagem.tar.gz"
+          cp entrega/compose.yml entrega/LEIA-ME-ENTREGA.md deploy/nginx.conf "dist/$P/"
+          sed -i "s/NCP_VERSAO:-0.1.0/NCP_VERSAO:-$VERSAO/" "dist/$P/compose.yml"
+          (cd "dist/$P" && sha256sum * > SHA256SUMS.txt)
+          (cd dist && zip -r "$P.zip" "$P")
+          ls -lh dist "dist/$P"
+
+      - name: Guarda o pacote no run (download pela aba Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: netconfig-pro-${{ env.VERSAO }}
+          path: dist/*.zip
+          retention-days: 30
+
+  publicar:
+    name: Publica release e imagem (só em tag)
+    needs: pacote
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # release
+      packages: write   # GHCR (privado, como o repositório)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versão sem o "v"
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          echo "VERSAO=$V" >> "$GITHUB_ENV"
+          echo "IMG=ghcr.io/${GITHUB_REPOSITORY,,}:$V" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: netconfig-pro-${{ env.VERSAO }}
+          path: dist
+      - name: Estado da release (uma versão publicada nunca muda)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # nova: não existe · rascunho: sobra de uma tentativa interrompida, será completada · qualquer outro erro: para
+          if saida=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>erro.txt); then
+            [ "$saida" = "true" ] || { echo "A release $GITHUB_REF_NAME já está publicada. Crie uma versão nova."; exit 1; }
+            echo "ESTADO=rascunho" >> "$GITHUB_ENV"
+          elif grep -qi "release not found" erro.txt; then
+            echo "ESTADO=nova" >> "$GITHUB_ENV"
+          else
+            cat erro.txt; echo "Não foi possível confirmar o estado da release; nada foi publicado."; exit 1
+          fi
+      - name: Rascunho da release com o pacote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$ESTADO" = rascunho ]; then
+            gh release upload "$GITHUB_REF_NAME" "dist/netconfig-pro-$VERSAO.zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "dist/netconfig-pro-$VERSAO.zip" --draft \
+              --title "ConfigRack $VERSAO" --notes-file entrega/NOTAS-DA-VERSAO.md --verify-tag
+          fi
+      - name: Envia ao GHCR a mesma imagem que está no zip
+        run: |
+          set -euo pipefail
+          unzip -q "dist/netconfig-pro-$VERSAO.zip" -d dist
+          docker load -i "dist/netconfig-pro-$VERSAO/netconfig-pro-$VERSAO-imagem.tar.gz"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "netconfig-pro:$VERSAO" "$IMG"
+          docker push "$IMG" | tee push.log
+          echo "DIGEST=$(grep -o 'sha256:[0-9a-f]\{64\}' push.log | tail -1)" >> "$GITHUB_ENV"
+      - name: Publica (sai do rascunho) com o digest da imagem nas notas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          { cat entrega/NOTAS-DA-VERSAO.md; echo; echo "Imagem: \`$IMG\` · digest \`$DIGEST\`"; } > notas.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file notas.md --draft=false

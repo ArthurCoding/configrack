@@ -1,0 +1,34 @@
+# ConfigRack: modo de entrega (notebook do auditor ou VM do cliente). Um container, banco SQLite no volume.
+# Acesso só pela própria máquina: http://127.0.0.1:8000. Para rede, use deploy/nginx.conf com HTTPS.
+services:
+  app:
+    image: netconfig-pro:${NCP_VERSAO:-0.1.0}
+    restart: unless-stopped
+    env_file: .env
+    # Só para acesso pela rede via nginx no host (LEIA-ME, "Acesso pela rede"): confia no X-Forwarded-For
+    # vindo apenas do gateway desta rede, que é por onde o nginx do host chega à porta publicada.
+    # environment:
+    #   FORWARDED_ALLOW_IPS: 172.31.250.1
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - dados:/dados
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [netconfig]
+
+networks:
+  netconfig:
+    # Faixa fixa para o gateway ser previsível (172.31.250.1). Se colidir com uma rede da máquina, troque as duas linhas
+    # e o FORWARDED_ALLOW_IPS acima.
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
+
+volumes:
+  dados:

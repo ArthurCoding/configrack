@@ -1,0 +1,18 @@
+// GitHub Codespaces / Dev Containers: abre o ConfigRack no navegador, sem instalar nada no PC.
+// Depois que o codespace abrir: python scripts/iniciar.py  e clique em "Open in Browser" no aviso da porta 8000.
+{
+  "name": "ConfigRack",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "postCreateCommand": "pip install -r requirements.txt",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "ConfigRack", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"],
+      "settings": { "python.testing.pytestEnabled": true, "python.testing.pytestArgs": ["-q"] }
+    },
+    "codespaces": { "openFiles": ["LEIA-ME.md"] }
+  }
+}

@@ -1,0 +1,15 @@
+# Faixas fixadas em 2026-11-16 a partir das versões em que os 45 testes passaram no CI
+# (GitHub Actions: Python 3.11 e 3.13, SQLite e PostgreSQL 16).
+# Mínimo = versão testada; teto = próxima versão principal (FastAPI 0.x: próxima minor).
+fastapi>=0.163.1,<0.164
+uvicorn>=0.54.0,<0.55
+httpx2>=2.16.2,<3  # cliente do starlette.testclient (o httpx antigo esta depreciado nele)
+pytest>=9.2.0,<10
+sqlalchemy>=2.1.8,<3
+psycopg[binary]>=3.3.9,<4
+argon2-cffi>=25.1.0,<26
+pyjwt>=2.15.1,<3
+pyotp>=2.12.0,<3
+qrcode>=7.4.2,<8  # QR code do TOTP no terminal (iniciar.py)
+cryptography>=50.0.2,<51
+anyio>=4.16.0,<5  # usado direto em app/auth.py (vagas de conexão com o banco)

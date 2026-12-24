@@ -1,0 +1,148 @@
+name: testes
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:  # a release (release.yml) roda esta mesma bateria antes de empacotar
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite:
+    name: pytest (SQLite, Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]  # LEIA-ME exige 3.11 ou mais novo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Versões instaladas
+        run: pip freeze
+      - run: python -m pytest -q
+
+  postgres:
+    name: pytest (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:16
+        env:
+          # Banco descartável do runner, só existe durante o job. Não é segredo do projeto.
+          POSTGRES_USER: netconfig
+          POSTGRES_PASSWORD: ci-descartavel
+          POSTGRES_DB: netconfig
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U netconfig"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://netconfig:ci-descartavel@127.0.0.1:5432/netconfig
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Produção com banco endurecido (db-hardening.sql + netconfig_app + DB_INIT=off, app inteiro pelo HTTP)
+        env:
+          OWNER_DATABASE_URL: postgresql+psycopg://netconfig:ci-descartavel@127.0.0.1:5432/netconfig
+        run: python tools/app_restrito_check.py
+
+  e2e:
+    name: Fluxo do MVP no navegador (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Login com MFA -> importar /export MikroTik fictício -> gerência + isolamento -> salvar -> gerar -> score -> baixar.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt "playwright>=1.63,<2"  # testado com 1.63
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/e2e_mvp.py e2e-artefatos
+      - name: Capturas e arquivos baixados (para conferir pelo navegador)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-mvp
+          path: e2e-artefatos/
+          retention-days: 14
+
+  batfish:
+    name: Batfish (config Cisco e Fortinet gerada, sem equipamento)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Obrigatório desde 2026-11-26 (primeira execução limpa: run 25). Falha aqui reprova o CI.
+    services:
+      batfish:
+        image: batfish/allinone
+        ports: ["9996:9996", "9997:9997"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt pybatfish
+      - name: Espera o Batfish subir
+        run: |
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null http://localhost:9996/ && exit 0
+            sleep 3
+          done
+          echo "Batfish não respondeu" && exit 1
+      - run: python tools/batfish_check.py
+      - name: Batfish na config Fortinet gerada (FortiGate-VM exige conta e licença; aqui é o modelo)
+        run: python tools/batfish_fortinet.py
+
+  sdks:
+    name: SDKs oficiais (Palo Alto e Sophos, sem equipamento)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # As VMs desses firewalls exigem conta e licença do fabricante; os SDKs públicos deles conferem o formato da API.
+    # Código de terceiros: sem token gravado no checkout e só leitura do repositório.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt "pan-os-python==1.13.1" "sophosfirewall-python==0.1.68"
+      - run: python -W ignore::SyntaxWarning tools/sdk_check.py
+
+  nginx:
+    name: nginx -t (modelo de deploy/nginx.conf)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Informativo até a primeira execução limpa: o ambiente de desenvolvimento não tem nginx para conferir antes.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Certificado descartável só para o teste de sintaxe
+        run: |
+          mkdir -p certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=netconfig.exemplo.interno" \
+            -keyout certs/privkey.pem -out certs/fullchain.pem
+      - name: Valida a configuração
+        run: |
+          docker run --rm -v "$PWD/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$PWD/certs:/etc/ssl/netconfig:ro" --add-host host.docker.internal:host-gateway \
+            nginx:1.27 nginx -t

@@ -1,0 +1,40 @@
+# Segredos e dados locais: NUNCA vão para o git, nem em repositório privado
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.pfx
+*.p12
+audit*.log
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Imagens de laboratório e pacotes (grandes; ficam só no PC)
+*.vmdk
+*.iso
+*.ova
+*.qcow2
+*.zip
+
+# Editor e sistema
+.vscode/
+.idea/
+desktop.ini
+Thumbs.db
+
+# Grafo do graphify (regerado com: graphify update .)
+graphify-out/
+
+# Relatório de cobertura gerado localmente pelo pytest-cov
+.coverage
+e2e-artefatos/

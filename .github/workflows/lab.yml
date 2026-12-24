@@ -1,0 +1,85 @@
+name: laboratorio
+
+# ART-3: aplica a configuração gerada pelo ConfigRack num MikroTik CHR de verdade (VM no runner), prova o isolamento
+# (I1 a I6) e o monitoramento real (M1 a M6), desligando e religando a VM.
+# Roda pelo botão "Run workflow" e quando os drivers ou o próprio laboratório mudam.
+on:
+  workflow_dispatch:
+    inputs:
+      versao_chr:
+        description: "Versão do RouterOS CHR"
+        required: true
+        default: "7.23.8"
+      versao_vyos:
+        description: "Release do VyOS rolling (vazio = a mais recente de vyos/vyos-nightly-build)"
+        required: false
+        default: ""
+  push:
+    paths:
+      - "app/drivers/mikrotik.py"
+      - "app/drivers/vyos.py"
+      - "app/models.py"
+      - "app/monitor.py"
+      - "app/static/app.js"
+      - "lab/ci/**"
+      - ".github/workflows/lab.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laboratorio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mikrotik-chr:
+    name: MikroTik CHR (QEMU) — import do script, isolamento entre VLANs e monitoramento real
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSAO_CHR: ${{ inputs.versao_chr || '7.23.8' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt "playwright>=1.63,<2"  # Painel do M3/M6
+      - run: python -m playwright install --with-deps chromium
+      - name: Ferramentas da VM
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 sshpass unzip
+      - name: Laboratório
+        run: bash lab/ci/chr_lab.sh
+      - name: Evidências (logs, script aplicado, regras do roteador, capturas do painel)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laboratorio-chr
+          path: lab-resultado/
+          retention-days: 30
+
+  vyos:
+    name: VyOS (QEMU, instalado em disco) — DHCP, DNS, NAT, reboot e isolamento entre VLANs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERSAO_VYOS: ${{ inputs.versao_vyos || '' }}
+      GH_TOKEN: ${{ github.token }}  # só para baixar a ISO pública das releases do VyOS
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Ferramentas da VM
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils busybox minisign libarchive-tools
+      - name: Laboratório VyOS
+        run: bash lab/ci/vyos_lab.sh
+      - name: Evidências (logs, script aplicado, configuração e regras do VyOS)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laboratorio-vyos
+          path: lab-resultado-vyos/
+          retention-days: 30

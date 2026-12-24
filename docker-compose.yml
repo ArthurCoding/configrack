@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16  # versão validada no CI (.github/workflows/testes.yml)
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: netconfig
+      POSTGRES_DB: netconfig
+      # Pilar 1: a senha vem do .env (fora do git); sem ela o compose nem sobe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:5432:5432"  # só localhost
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Opcional: pooler para muitas instâncias ou execução serverless. Sobe só com:
+  #   docker compose --profile pooler up -d
+  # e no .env: DATABASE_URL=postgresql+psycopg://netconfig:SENHA@127.0.0.1:6432/netconfig e DB_POOL_MODE=external
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    profiles: ["pooler"]
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      DB_HOST: db
+      DB_USER: netconfig
+      DB_NAME: netconfig
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction        # a conexão real volta ao pool ao fim de cada transação
+      MAX_CLIENT_CONN: 500          # clientes (instâncias do app) que podem ficar conectados ao PgBouncer
+      DEFAULT_POOL_SIZE: 20         # conexões reais com o Postgres, no máximo
+      MAX_DB_CONNECTIONS: 20
+      SERVER_IDLE_TIMEOUT: 300      # fecha conexão real ociosa há 5 min
+      SERVER_LIFETIME: 1800
+    ports:
+      - "127.0.0.1:6432:5432"  # só localhost
+
+volumes:
+  pgdata:
