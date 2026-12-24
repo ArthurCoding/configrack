@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laboratório automático do MikroTik CHR no runner do GitHub Actions (ART-3).
+# Laboratório automático do MikroTik CHR no runner do GitHub Actions.
 # Sobe o CHR no QEMU, aplica o script gerado pelo ConfigRack (topologia de lab/mikrotik-chr com isolamento) e prova,
 # com dois "clientes" Linux (network namespaces) nas portas de acesso, os testes I1 a I6 de lab/mikrotik-chr/README.md,
 # e depois o monitoramento real M1 a M6 (lab/ci/monitor_lab.py) desligando e religando a VM.

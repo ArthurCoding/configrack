@@ -1,6 +1,6 @@
 name: laboratorio
 
-# ART-3: aplica a configuração gerada pelo ConfigRack num MikroTik CHR de verdade (VM no runner), prova o isolamento
+# Aplica a configuração gerada pelo ConfigRack num MikroTik CHR de verdade (VM no runner), prova o isolamento
 # (I1 a I6) e o monitoramento real (M1 a M6), desligando e religando a VM.
 # Roda pelo botão "Run workflow" e quando os drivers ou o próprio laboratório mudam.
 on:
