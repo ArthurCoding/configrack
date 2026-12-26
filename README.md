@@ -15,13 +15,14 @@ Desenvolvido com apoio de inteligência artificial.
 | MikroTik RouterOS v7 | Sim (CHR) |
 | VyOS | Sim |
 | Cisco IOS XE (ISR 1000) | Não (configuração analisada com Batfish) |
-| Fortinet FortiOS | Não |
+| Fortinet FortiOS | Não (configuração analisada com Batfish) |
 | Palo Alto PAN-OS | Não |
 | Sophos SFOS (documentação oficial incompleta) | Não |
 | Ubiquiti EdgeOS | Não |
 | Huawei AR (VRP) | Não |
 
-Nenhum foi testado em equipamento físico, e o isolamento entre VLANs ainda não foi comprovado em laboratório.
+Nenhum foi testado em equipamento físico. No MikroTik CHR e no VyOS, o laboratório do CI (`.github/workflows/lab.yml`)
+aplica o script gerado numa máquina virtual e confirma que a VLAN 20 não alcança a VLAN 10.
 A importação de configuração existente lê o export do MikroTik.
 Fontes usadas: `docs/fontes-oficiais.md`.
 
