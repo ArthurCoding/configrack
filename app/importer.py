@@ -18,6 +18,19 @@ INSECURE_SERVICES = {"telnet": "Telnet (senha em texto puro)", "ftp": "FTP (senh
 TIMEZONES = {"America/Fortaleza", "America/Sao_Paulo", "America/Manaus", "UTC"}
 
 
+# Menus de primeiro nível do RouterOS que aparecem num export. Servem para reconhecer que o texto é mesmo do MikroTik.
+MENUS = {"caps-man", "certificate", "console", "container", "disk", "file", "interface", "iot", "ip", "ipv6", "mpls", "port", "ppp",
+         "queue", "radius", "routing", "snmp", "special-login", "system", "task", "tool", "user", "user-manager", "zerotier"}
+
+
+def _e_export(text: str) -> bool:
+    """Tem o cabeçalho "by RouterOS" ou ao menos um comando add/set dentro de um menu do RouterOS?"""
+    if re.search(r"^#.*\bby RouterOS\b", text, re.MULTILINE):
+        return True
+    return any(verb in ("add", "set") and sec.startswith("/") and sec[1:].split(" ")[0].split("/")[0] in MENUS
+               for sec, verb, _, _ in _lines(text))
+
+
 def _vid(raw: str) -> int | None:
     """VLAN ID válido (1 a 4094, IEEE 802.1Q) ou None. Texto colado pode trazer qualquer coisa."""
     return int(raw) if raw.isdigit() and 1 <= int(raw) <= 4094 else None
@@ -79,6 +92,9 @@ def _vlan_name(raw: str, vid: int) -> str:
 
 
 def parse_mikrotik(text: str) -> dict:
+    # O que falta no export vira recomendação (padrão de fábrica). Num arquivo que não é export, isso seria alerta falso.
+    if not _e_export(text):
+        raise ValueError("o texto não é um export do RouterOS")
     hostname, tz = "", "UTC"
     vlan_if = {}          # nome da interface vlan -> (id, comentário)
     addr = {}             # interface -> ip_interface

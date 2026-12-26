@@ -39,7 +39,8 @@ Para parar: `Ctrl+C`. Da próxima vez, só `python scripts/iniciar.py` (usa `.en
 - **Aba Gerar configuração**: escolha o vendor e clique **Gerar**. Palo Alto e Sophos pedem a "Zona" em cada VLAN.
 - **Importar config MikroTik** (botão na aba Topologia): escolha o arquivo do `/export` do RouterOS v7 → topologia montada + recomendações.
 - **Baixar relatório do auditor** (botão na aba Gerar configuração): HTML com o score de hardening de todos os vendors (pronto para imprimir/PDF).
-- **Aba Telemetria**: cadastre equipamento fictício → **Coletar agora** (dados simulados).
+- **Aba Equipamentos**: cadastre o IP de um equipamento que este computador alcança e clique **Verificar agora**. A verificação
+  só abre uma conexão TCP na porta informada (22 por padrão). A disponibilidade aparece na aba **Painel**.
 - **Visão 3D**: botão "Ver em 3D" na aba Topologia (Three.js, roda no navegador).
 - Nada é aplicado em equipamento real: você só copia ou baixa o resultado.
 

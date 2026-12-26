@@ -16,7 +16,7 @@ META = {
 
 
 def generate(cfg: Config) -> str:
-    lines = ["# EdgeRouter: interfaces virtuais e DHCP", "# " + META["unsupported"][0], "configure"]
+    lines = ["# EdgeRouter: interfaces virtuais e DHCP", "# NÃO gerado (configure à parte): " + META["unsupported"][0], "configure"]
     for vlan in cfg.vlans:
         trunks = [p for p in cfg.ports if p.role == "trunk" and vlan.id in p.trunk_vlans]
         if len(trunks) != 1:

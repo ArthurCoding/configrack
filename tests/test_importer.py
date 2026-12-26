@@ -53,6 +53,25 @@ def test_texto_vazio_ou_lixo_nao_quebra():
     assert out["config"]["vlans"] == [] and out["ignored"]
 
 
+@pytest.mark.parametrize("texto", [
+    "", "ola mundo", "\x00\x01" * 50,
+    "hostname SW1\ninterface Vlan10\n ip address 10.0.0.1 255.255.255.0\n",  # Cisco
+    "set system host-name 'r1'\nset interfaces ethernet eth0 address dhcp\n",  # VyOS
+    "/etc/hosts\nset algo=1\n",  # caminho que não é menu do RouterOS
+])
+def test_arquivo_que_nao_e_export_e_recusado_sem_alerta_falso(client, texto):
+    r = client.post("/import/mikrotik", json={"text": texto})
+    assert r.status_code == 422 and "/export do RouterOS" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("texto", [
+    "# 2026-12-26 10:00:00 by RouterOS 7.16\n# software id = \n",  # roteador quase no padrão de fábrica
+    "/ip address add address=10.0.0.1/24 interface=ether2\n",  # seção e comando na mesma linha
+])
+def test_export_curto_continua_aceito(client, texto):
+    assert client.post("/import/mikrotik", json={"text": texto}).status_code == 200
+
+
 def test_endpoint_exige_login_e_devolve_rascunho(anon, client):
     r = client.post("/import/mikrotik", json={"text": EXPORT})
     assert r.status_code == 200 and r.json()["config"]["hostname"] == "SW-Core-01"

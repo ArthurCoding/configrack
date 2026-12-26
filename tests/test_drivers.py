@@ -37,6 +37,7 @@ def test_edgeos_tags_and_dhcp(client):
     assert "eth4 vif 10 address 192.168.10.1/24" in result.text
     assert "start 192.168.10.100 stop 192.168.10.200" in result.text
     assert "VLAN 20 omitida" in result.text and "eth4 vif 20" not in result.text
+    assert "# NÃO gerado" in result.text  # quem lê o script precisa saber que WAN/NAT e isolamento ficaram de fora
 
 
 def test_every_driver_blocks_invalid_config_and_has_no_secrets(client):
