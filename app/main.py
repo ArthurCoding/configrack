@@ -17,6 +17,7 @@ from .db import AuditLog, engine, init_db
 from .drivers import DRIVERS
 from .models import Config, sanity
 from .importer import parse_mikrotik
+from .compare import compare_mikrotik
 from .report import build_report
 from .score import score
 from .ratelimit import GENERATE_PER_MIN, check
@@ -166,6 +167,22 @@ def import_mikrotik(request: Request, text: str = Body(..., embed=True, max_leng
     except (ValueError, IndexError):  # defesa extra: texto colado nunca vira erro 500
         raise HTTPException(422, "Não foi possível ler o export. Confira se é a saída de /export do RouterOS v7.") from None
     audit(db, "import", user.username, ip_of(request), f"mikrotik host={out['config']['hostname']} vlans={len(out['config']['vlans'])}")
+    return out
+
+
+@app.post("/compare/mikrotik")
+def compare_with_running(cfg: Config, request: Request, text: str = Body(..., max_length=MAX_BODY),
+                         user=Depends(auth.require("operator")), db=Depends(auth.get_db)):
+    """Compara o /export em uso com o script que seria gerado. Nao conecta no equipamento e nao guarda o texto."""
+    check(db, request, "generate", user.username, GENERATE_PER_MIN, user.username)
+    errors = [i for i in sanity(cfg) if i["level"] == "error"]
+    if errors:
+        raise HTTPException(status_code=422, detail=errors)
+    try:
+        out = compare_mikrotik(cfg, text)
+    except (ValueError, IndexError):  # mesma defesa do import: texto colado nunca vira erro 500
+        raise HTTPException(422, "Não foi possível ler o export. Confira se é a saída de /export do RouterOS v7.") from None
+    audit(db, "compare", user.username, ip_of(request), f"mikrotik host={cfg.hostname} conflitos={out['counts']['conflito']}")
     return out
 
 

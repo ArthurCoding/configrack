@@ -113,6 +113,12 @@ test("rótulos de estado em português", () => {
   assert.strictEqual(run("STATUS_LABEL.no_ip"), "sem IP");
 });
 
+test("resumo da comparação avisa para não aplicar quando há conflito", () => {
+  assert(run("compareSummary({conflito:2, atencao:0})").startsWith("Não aplique"));
+  assert(run("compareSummary({conflito:0, atencao:1})").includes("atenção"));
+  assert(run("compareSummary({conflito:0, atencao:0})").startsWith("Nenhum conflito"));
+});
+
 test("leitura local compara apenas hostname e SVIs", () => {
   const rows = run('inspectCisco("hostname R1\\ninterface Vlan10\\nsecret segredo", example()).join(" ")');
   assert(rows.includes("R1") && rows.includes("20, 30") && !rows.includes("segredo"));

@@ -18,6 +18,8 @@ on:
     paths:
       - "app/drivers/mikrotik.py"
       - "app/drivers/vyos.py"
+      - "app/compare.py"
+      - "app/importer.py"
       - "app/models.py"
       - "app/monitor.py"
       - "app/static/app.js"

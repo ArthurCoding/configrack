@@ -24,6 +24,8 @@ Desenvolvido com apoio de inteligência artificial.
 Nenhum foi testado em equipamento físico. No MikroTik CHR e no VyOS, o laboratório do CI (`.github/workflows/lab.yml`)
 aplica o script gerado numa máquina virtual e confirma que a VLAN 20 não alcança a VLAN 10.
 A importação de configuração existente lê o export do MikroTik.
+Antes de aplicar no MikroTik, dá para comparar o script com o export atual: o que ele cria, o que altera e onde a
+importação pararia por algo já existir. No Cisco, a comparação confere só o hostname e as interfaces de VLAN.
 Fontes usadas: `docs/fontes-oficiais.md`.
 
 ## Como rodar

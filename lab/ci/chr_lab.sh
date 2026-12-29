@@ -78,6 +78,9 @@ for i in $(seq 1 30); do
   sshpass -p "$SENHA" scp "${SSHOPT[@]}" -P 2222 "$OUT/chr-lab-isolamento.rsc" admin@127.0.0.1:lab.rsc && break
   sleep 5
 done
+$CONSOLE comando "$SENHA" "/export file=antes"
+sshpass -p "$SENHA" scp "${SSHOPT[@]}" -P 2222 admin@127.0.0.1:antes.rsc "$OUT/export-antes.rsc"
+python3 lab/ci/compare_lab.py antes "$OUT/export-antes.rsc" | tee -a "$OUT/resumo.md"
 $CONSOLE comando "$SENHA" "/file print" | tee "$OUT/arquivos.txt"
 grep -q "lab.rsc" "$OUT/arquivos.txt" || { resumo "❌ o script não chegou ao CHR"; exit 1; }
 # sem verbose: o RouterOS só imprime "Script file loaded and executed successfully" no modo normal
@@ -134,6 +137,17 @@ passo "Evidência no roteador (I1, I2, I6)"
 $CONSOLE comando "$SENHA" "/ip firewall filter print stats" | tee "$OUT/firewall-stats.txt"
 $CONSOLE comando "$SENHA" "/interface list member print" | tee "$OUT/interface-list.txt"
 $CONSOLE comando "$SENHA" "/ip service print" | tee "$OUT/servicos.txt"
+fim
+
+passo "Comparação com o export real (C1 a C3)"
+$CONSOLE comando "$SENHA" "/export file=depois"
+no_h2() { sudo ip netns exec h2 sshpass -p "$SENHA" scp "${SSHOPT[@]}" "$@"; }   # o SSH agora só aceita a gerência
+no_h2 admin@192.168.10.1:depois.rsc "$OUT/export-depois.rsc"
+python3 lab/ci/compare_lab.py depois "$OUT/export-depois.rsc" | tee -a "$OUT/resumo.md" || falhou=1
+python3 lab/ci/compare_lab.py repetir > "$OUT/repetir.rsc"
+no_h2 "$OUT/repetir.rsc" admin@192.168.10.1:repetir.rsc
+$CONSOLE comando "$SENHA" "/import file-name=repetir.rsc" 300 | tee "$OUT/repetir.txt"
+python3 lab/ci/compare_lab.py confere "$OUT/repetir.txt" | tee -a "$OUT/resumo.md" || falhou=1
 fim
 
 passo "Monitoramento real (M1 a M6): o runner entra na VLAN de gerência e o ConfigRack monitora o CHR"

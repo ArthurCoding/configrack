@@ -121,6 +121,12 @@ def main() -> int:
             checar("chain=forward" in pre and "action=drop" in pre, "regras de isolamento entre VLANs no script")
             foto("03-gerado")
 
+            # Comparar com o export de onde a topologia saiu: tem de avisar que aplicar por cima dá conflito
+            pagina.locator("input[type=file][accept='.rsc,.txt']").set_input_files(str(EXPORT))
+            pagina.wait_for_selector("text=Não aplique este script", timeout=10000)
+            checar(pagina.locator(".recs summary", has_text="Conflitos").count() == 1, "comparação com o export aponta os conflitos")
+            foto("03b-comparado")
+
             # 5. Baixar a configuração e o relatório
             with pagina.expect_download() as d:
                 pagina.get_by_role("button", name="Baixar", exact=True).click()

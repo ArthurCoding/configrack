@@ -38,6 +38,9 @@ Para parar: `Ctrl+C`. Da próxima vez, só `python scripts/iniciar.py` (usa `.en
 - **Aba Topologia**: já vem um exemplo carregado. Arraste VLANs nas portas, clique **Validar**.
 - **Aba Gerar configuração**: escolha o vendor e clique **Gerar**. Palo Alto e Sophos pedem a "Zona" em cada VLAN.
 - **Importar config MikroTik** (botão na aba Topologia): escolha o arquivo do `/export` do RouterOS v7 → topologia montada + recomendações.
+- **Comparar com o que está em uso** (fim da aba Gerar configuração, com MikroTik escolhido): envie o arquivo do `/export` atual.
+  Mostra conflitos, o que o script altera, o que cria e o que continua no equipamento. O script nunca remove nada: ele foi feito
+  para equipamento sem VLANs configuradas, e com conflitos a importação para no meio.
 - **Baixar relatório do auditor** (botão na aba Gerar configuração): HTML com o score de hardening de todos os vendors (pronto para imprimir/PDF).
 - **Aba Equipamentos**: cadastre o IP de um equipamento que este computador alcança e clique **Verificar agora**. A verificação
   só abre uma conexão TCP na porta informada (22 por padrão). A disponibilidade aparece na aba **Painel**.

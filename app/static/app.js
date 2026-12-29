@@ -528,19 +528,51 @@ function gerarView(body) {
   body.append(h("h1", {}, `Configuração de ${state.cfg.hostname || "equipamento"}`),
     h("section", { class: "stack-s" }, h("div", { class: "row gerar" }, h("label", { for: "vendor" }, "Fabricante", sel), go, rep), info),
     h("div", { class: "cols cols-script" }, out, scoreBox), notas);
-  const findings = h("div", { "aria-live": "polite" });
-  const file = h("input", { type: "file", accept: ".cfg,.conf,.txt", onchange: async () => {
+  // Compara o plano com o que já roda no equipamento. MikroTik: o servidor confronta o script inteiro com o /export.
+  const findings = h("div", { class: "stack-s", "aria-live": "polite" });
+  const fileLabel = h("span", {});
+  const file = h("input", { type: "file", onchange: async () => {
     const f = file.files[0];
     if (!f) return;
-    if (f.size > 1048576) { put(findings, "Escolha um arquivo de até 1 MiB."); return; }
+    const vendor = sel.value;
     try {
-      const rows = inspectCisco(await f.text(), state.cfg);
-      put(findings, rows.map((line) => h("p", {}, line)));
-    } catch { put(findings, "Não foi possível ler o arquivo."); }
+      if (vendor === "mikrotik") {
+        if (f.size > 200 * 1024) throw new Error("Escolha um arquivo de até 200 KB.");
+        const r = await api("/compare/mikrotik", { method: "POST", body: { cfg: payload(), text: await f.text() } });
+        if (sel.value === vendor) put(findings, compareView(r));
+      } else {
+        if (f.size > 1048576) throw new Error("Escolha um arquivo de até 1 MiB.");
+        put(findings, inspectCisco(await f.text(), state.cfg).map((line) => h("p", {}, line)));
+      }
+    } catch (e) { if (e.message !== "401") put(findings, h("ul", { class: "issues" }, e.message.split("\n").map((m) => h("li", { class: "issue error" }, m)))); }
+    finally { file.value = ""; }  // permite escolher o mesmo arquivo de novo depois de corrigir o plano
   } });
-  body.append(h("section", { class: "stack-s" }, h("h2", {}, "Comparar com o que está em uso"),
-    h("label", { class: "narrow" }, "Saída completa do show running-config (Cisco IOS XE)", file), findings));
-  if (state.vendors.length) { showInfo(); put(out, vazio()); }
+  const comparar = h("section", { class: "stack-s" });
+  const showCompare = () => {
+    findings.replaceChildren();
+    const alvo = { mikrotik: ["Arquivo do /export (RouterOS v7)", ".rsc,.txt"], cisco: ["Saída completa do show running-config (Cisco IOS XE). Confere só o hostname e as interfaces de VLAN.", ".cfg,.conf,.txt"] }[sel.value];
+    if (alvo) { fileLabel.textContent = alvo[0]; file.accept = alvo[1]; file.disabled = sel.value === "mikrotik" && !can("operator"); }
+    put(comparar, h("h2", {}, "Comparar com o que está em uso"),
+      alvo ? h("label", { class: "narrow" }, fileLabel, file) : h("p", { class: "muted" }, "Disponível para MikroTik e, de forma parcial, para Cisco."), findings);
+  };
+  sel.addEventListener("change", showCompare);
+  body.append(comparar);
+  if (state.vendors.length) { showInfo(); showCompare(); put(out, vazio()); }
+}
+
+const COMPARE_GROUPS = [["conflito", "Conflitos"], ["atencao", "Atenção"], ["altera", "Vai alterar"], ["cria", "Vai criar"],
+  ["fica", "Continua no equipamento, fora do plano"], ["igual", "Já está como no plano"]];
+function compareSummary(c) {
+  if (c.conflito) return `Não aplique este script como está. ${c.conflito === 1 ? "1 item já existe ou não bate" : `${c.conflito} itens já existem ou não batem`} com o equipamento, e a importação para no primeiro erro, deixando a configuração pela metade.`;
+  if (c.atencao) return "Nenhum conflito encontrado, mas confira os itens de atenção antes de aplicar.";
+  return "Nenhum conflito encontrado entre o script e este export.";
+}
+function compareView(r) {
+  return [h("p", { class: r.counts.conflito ? "issue error" : "" }, compareSummary(r.counts)),
+    ...COMPARE_GROUPS.filter(([k]) => r.counts[k]).map(([k, title]) => h("details", { class: `recs recs-${k === "conflito" || k === "atencao" ? "warning" : "info"}`, open: k !== "igual" && k !== "fica" },
+      h("summary", {}, `${title} (${r.counts[k]})`),
+      h("ul", { class: "rowlist" }, r.items.filter((i) => i.status === k).map((i) => h("li", { class: "rec" }, h("span", { class: "rec-t" }, i.title), i.detail ? h("span", { class: "rec-d" }, i.detail) : null))))),
+    h("p", { class: "muted small" }, "O script só cria e altera, nunca remove. A comparação usa o texto do export: ela não testa no equipamento nem sabe quantas portas ele tem. Faça backup antes de aplicar.")];
 }
 
 function inspectCisco(text, plan) {
@@ -1233,7 +1265,7 @@ function painelView(body) {
 const EVENTO = {
   login_ok: "entrou", login_fail: "falha ao entrar", logout: "saiu", account_locked: "conta bloqueada", access_denied: "acesso negado", rate_limited: "limite de requisições",
   password_changed: "senha trocada", password_change_fail: "falha ao trocar senha", user_created: "usuário criado", user_changed: "usuário alterado",
-  topology_saved: "topologia salva", topology_deleted: "topologia excluída", import: "configuração importada", generate: "script gerado", report: "relatório baixado",
+  topology_saved: "topologia salva", topology_deleted: "topologia excluída", import: "configuração importada", generate: "script gerado", compare: "comparação com o export", report: "relatório baixado",
   device_created: "equipamento cadastrado", device_updated: "equipamento alterado", device_deleted: "equipamento excluído",
   monitor_run: "verificação manual", snmp_read: "leitura SNMP", telemetry_collect: "coleta de telemetria",
 };
